@@ -1,0 +1,5 @@
+-- TODO: use the six approved bands: 0, 1-10, 11-29, 30-39, 40-99, and 100+.
+-- Within each band, report the gate_30 player count, gate_40 player count,
+-- total players, and each group's proportion of that same band's total.
+-- These are post-assignment descriptive composition checks, not conventional
+-- pre-treatment SRM tests. Game rounds do not verify level or gate exposure.

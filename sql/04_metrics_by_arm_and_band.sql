@@ -1,0 +1,4 @@
+-- TODO: report counts and retention outcomes by version for all players,
+-- 30+ rounds, and below 30 rounds. The 30+ group is descriptive only and the
+-- below-30 group is a negative-control-style diagnostic. Rounds do not verify
+-- actual level reached or gate exposure.

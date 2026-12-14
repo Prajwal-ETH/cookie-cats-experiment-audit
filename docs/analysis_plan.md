@@ -467,3 +467,69 @@ It acknowledges prior outcome reconnaissance and explicitly distinguishes formal
 No formal treatment-outcome analysis, treatment-level retention comparison, treatment-level engagement comparison, SRM calculation or inferential testing should begin before final approval.
 
 After approval, the exact approved version will be committed and tagged. Any subsequent changes will be recorded as dated amendments, preserving the original approved version.
+
+---
+
+# Analysis Plan Amendment 1
+
+**Date:** 11 December 2026\
+**Applies to:** Approved analysis plan, Version 1.0\
+**Affected section:** Section 10 — Diagnostics, specifically the extreme-observation sensitivity analysis\
+**Status:** Approved on 11 December 2026
+
+## 1. Reason for amendment
+
+The approved analysis plan requires a sensitivity analysis comparing the primary mean game-round difference with an estimate calculated after removing the single most extreme valid game-round observation.
+
+The plan did not specify how to select one observation when multiple players share the maximum valid `sum_gamerounds` value.
+
+To ensure the sensitivity analysis is deterministic and reproducible, this amendment defines the tie-break rule.
+
+## 2. Approved decision
+
+When multiple observations share the global maximum valid `sum_gamerounds` value across both groups:
+
+1. Identify all observations tied at that maximum.
+2. Select the observation with the smallest `userid`, using numeric ascending order.
+3. Exclude exactly that one observation from the sensitivity calculation.
+4. Retain every observation, including the selected extreme observation, in the primary analysis.
+5. Do not remove any additional observations.
+
+The `userid` is used only as a deterministic tie-break identifier. It does not determine treatment assignment or influence the primary analysis.
+
+If the tied candidates' `userid` values cannot be compared numerically, stop the sensitivity calculation and report the issue. Do not silently fall back to lexical ordering or CSV row order.
+
+## 3. Reporting requirements
+
+The sensitivity analysis must report:
+
+- The original primary treatment-minus-control mean difference.
+- The maximum `sum_gamerounds` value.
+- The number of observations tied at that maximum.
+- The excluded observation's `userid` and group.
+- The sensitivity treatment-minus-control mean difference.
+- The change in the estimated difference after exclusion.
+
+The primary estimate must continue to include all valid observations.
+
+## 4. Scope and restrictions
+
+This amendment changes only the deterministic selection rule for the planned extreme-observation sensitivity analysis.
+
+It does not change:
+
+- The primary population or treatment/control definitions.
+- The primary D7 retention metric or its statistical test.
+- The D1 retention analysis or non-inferiority margin.
+- The bootstrap method, replicate count or seed.
+- The Mann–Whitney U test.
+- The Holm correction family.
+- Any other diagnostic, threshold or decision rule.
+
+No observation is to be removed from the primary analysis because of this amendment.
+
+## 5. Approval record
+
+This amendment was explicitly approved on 11 December 2026.
+
+Original approved analysis plan Version 1.0 remains preserved. This amendment is an addition to its amendment history; the original plan text must not be silently rewritten.

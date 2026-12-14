@@ -1,0 +1,7 @@
+-- TODO: use the pooled distribution across all players and all six approved
+-- round bands as the standardisation reference, not either group's band mix.
+-- Report the pooled weight for each band, gate_30 and gate_40 retention rates
+-- within each band, and the standardised estimates and their difference.
+-- Identify empty group-band combinations. Do not silently impute or
+-- extrapolate missing band-specific retention rates. This is descriptive
+-- sensitivity analysis because round bands are post-assignment behavior.

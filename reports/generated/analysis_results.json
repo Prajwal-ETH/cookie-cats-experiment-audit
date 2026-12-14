@@ -1,0 +1,425 @@
+{
+  "bootstrap": {
+    "confidence_interval": [
+      -4.147025249817011,
+      0.990752344249903
+    ],
+    "point_estimate": -1.157488453953249,
+    "replicates": 10000,
+    "seed": 20261211
+  },
+  "d1": {
+    "alpha": 0.05,
+    "confidence_interval": [
+      -0.012391904992707325,
+      0.000582095069752226
+    ],
+    "confidence_level": 0.95,
+    "control_n": 44700,
+    "control_rate": 0.4481879194630872,
+    "control_retained": 20034,
+    "difference": -0.005905169787341458,
+    "p_value": 0.07440965529691913,
+    "significant": false,
+    "treatment_n": 45489,
+    "treatment_rate": 0.44228274967574577,
+    "treatment_retained": 20119,
+    "z_statistic": -1.7840862247974725
+  },
+  "d1_noninferiority": {
+    "deterioration_beyond_margin": false,
+    "interpretation": "D1 non-inferiority not established. This is insufficient evidence to rule out the margin-sized decline, not evidence of harm by itself.",
+    "lower_bound": -0.011349112216030348,
+    "margin": 0.01,
+    "non_inferiority_established": false,
+    "upper_bound_90": -0.0004608543181471008
+  },
+  "d7": {
+    "alpha": 0.05,
+    "confidence_interval": [
+      -0.013281940871914826,
+      -0.0031213026887613
+    ],
+    "confidence_level": 0.95,
+    "control_n": 44700,
+    "control_rate": 0.19020134228187918,
+    "control_retained": 8502,
+    "difference": -0.008201298315205913,
+    "p_value": 0.001554249975614329,
+    "significant": true,
+    "treatment_n": 45489,
+    "treatment_rate": 0.18200004396667327,
+    "treatment_retained": 8279,
+    "z_statistic": -3.164358912748191
+  },
+  "decision": {
+    "classification": "investigate",
+    "explanation": "The qualified SRM remains unresolved and must be investigated before relying on the comparison or treating it as a definitive product decision.",
+    "matched_rules": [
+      "unresolved SRM with significant D7 deterioration or other result"
+    ]
+  },
+  "game_rounds": {
+    "control_mean": 52.45626398210291,
+    "control_median": 17.0,
+    "control_n": 44700,
+    "mean_difference": -1.157488453953249,
+    "median_difference": -1.0,
+    "treatment_mean": 51.29877552814966,
+    "treatment_median": 16.0,
+    "treatment_n": 45489
+  },
+  "group_summary": {
+    "gate_30": {
+      "player_n": 44700,
+      "retention_1_retained": 20034,
+      "retention_7_retained": 8502
+    },
+    "gate_40": {
+      "player_n": 45489,
+      "retention_1_retained": 20119,
+      "retention_7_retained": 8279
+    }
+  },
+  "holm": {
+    "d1_retention": {
+      "adjusted_p_value": 0.1004176154408851,
+      "raw_p_value": 0.07440965529691913,
+      "test_name": "d1_retention"
+    },
+    "mann_whitney_u": {
+      "adjusted_p_value": 0.1004176154408851,
+      "raw_p_value": 0.05020880772044255,
+      "test_name": "mann_whitney_u"
+    }
+  },
+  "mann_whitney": {
+    "method": "asymptotic",
+    "p_value": 0.05020880772044255,
+    "statistic": 1024331250.5
+  },
+  "mde": {
+    "absolute_mde": 0.007206026139279013,
+    "alpha": 0.05,
+    "assumptions": [
+      "The pooled D7 baseline is the reference control rate under both alternatives.",
+      "The positive direction varies the treatment rate above baseline; the negative direction varies it below baseline.",
+      "The reported absolute MDE is the smaller magnitude of the positive and negative directional thresholds.",
+      "Actual control and treatment sample sizes are used.",
+      "No continuity correction is applied."
+    ],
+    "baseline_rate": 0.1860648194347426,
+    "control_n": 44700,
+    "method": "Two-sided two-proportion normal-approximation power calculation; pooled null variance and non-pooled alternative variance",
+    "negative_direction_mde": -0.007206026139279013,
+    "negative_direction_percentage_points": -0.7206026139279013,
+    "percentage_point_mde": 0.7206026139279013,
+    "positive_direction_mde": 0.007315686822050953,
+    "positive_direction_percentage_points": 0.7315686822050953,
+    "target_power": 0.8,
+    "treatment_n": 45489
+  },
+  "mix_d1": {
+    "bands": [
+      {
+        "band": "0",
+        "gate_30_n": 1937,
+        "gate_30_rate": 0.021166752710376872,
+        "gate_30_retained": 41,
+        "gate_40_n": 2057,
+        "gate_40_rate": 0.02236266407389402,
+        "gate_40_retained": 46,
+        "pooled_weight": 0.0442847797403231
+      },
+      {
+        "band": "1-10",
+        "gate_30_n": 15736,
+        "gate_30_rate": 0.1248093543467209,
+        "gate_30_retained": 1964,
+        "gate_40_n": 16259,
+        "gate_40_rate": 0.12491543145334892,
+        "gate_40_retained": 2031,
+        "pooled_weight": 0.3547550144696138
+      },
+      {
+        "band": "11-29",
+        "gate_30_n": 10371,
+        "gate_30_rate": 0.4520296981968952,
+        "gate_30_retained": 4688,
+        "gate_40_n": 10560,
+        "gate_40_rate": 0.44706439393939396,
+        "gate_40_retained": 4721,
+        "pooled_weight": 0.23207930013638026
+      },
+      {
+        "band": "30-39",
+        "gate_30_n": 3090,
+        "gate_30_rate": 0.6401294498381876,
+        "gate_30_retained": 1978,
+        "gate_40_n": 2786,
+        "gate_40_rate": 0.6611629576453697,
+        "gate_40_retained": 1842,
+        "pooled_weight": 0.06515206954284891
+      },
+      {
+        "band": "40-99",
+        "gate_30_n": 7398,
+        "gate_30_rate": 0.783860502838605,
+        "gate_30_retained": 5799,
+        "gate_40_n": 7479,
+        "gate_40_rate": 0.7724294691803717,
+        "gate_40_retained": 5777,
+        "pooled_weight": 0.16495359744536472
+      },
+      {
+        "band": "100+",
+        "gate_30_n": 6168,
+        "gate_30_rate": 0.9020752269779507,
+        "gate_30_retained": 5564,
+        "gate_40_n": 6348,
+        "gate_40_rate": 0.8982356647763075,
+        "gate_40_retained": 5702,
+        "pooled_weight": 0.13877523866546917
+      }
+    ],
+    "difference": -0.002109802002191019,
+    "gate_30_standardized_rate": 0.44631291847612165,
+    "gate_40_standardized_rate": 0.4442031164739306,
+    "interpretation": "Descriptive sensitivity analysis using pooled all-player band weights; post-assignment bands do not provide a corrected causal effect.",
+    "missing_combinations": [],
+    "status": "available"
+  },
+  "mix_d7": {
+    "bands": [
+      {
+        "band": "0",
+        "gate_30_n": 1937,
+        "gate_30_rate": 0.008260196179659268,
+        "gate_30_retained": 16,
+        "gate_40_n": 2057,
+        "gate_40_rate": 0.006319883325230919,
+        "gate_40_retained": 13,
+        "pooled_weight": 0.0442847797403231
+      },
+      {
+        "band": "1-10",
+        "gate_30_n": 15736,
+        "gate_30_rate": 0.019318759532282664,
+        "gate_30_retained": 304,
+        "gate_40_n": 16259,
+        "gate_40_rate": 0.019373885232794145,
+        "gate_40_retained": 315,
+        "pooled_weight": 0.3547550144696138
+      },
+      {
+        "band": "11-29",
+        "gate_30_n": 10371,
+        "gate_30_rate": 0.084273454825957,
+        "gate_30_retained": 874,
+        "gate_40_n": 10560,
+        "gate_40_rate": 0.07642045454545454,
+        "gate_40_retained": 807,
+        "pooled_weight": 0.23207930013638026
+      },
+      {
+        "band": "30-39",
+        "gate_30_n": 3090,
+        "gate_30_rate": 0.15728155339805824,
+        "gate_30_retained": 486,
+        "gate_40_n": 2786,
+        "gate_40_rate": 0.1568557071069634,
+        "gate_40_retained": 437,
+        "pooled_weight": 0.06515206954284891
+      },
+      {
+        "band": "40-99",
+        "gate_30_n": 7398,
+        "gate_30_rate": 0.32900783995674504,
+        "gate_30_retained": 2434,
+        "gate_40_n": 7479,
+        "gate_40_rate": 0.2938895574274636,
+        "gate_40_retained": 2198,
+        "pooled_weight": 0.16495359744536472
+      },
+      {
+        "band": "100+",
+        "gate_30_n": 6168,
+        "gate_30_rate": 0.711413748378729,
+        "gate_30_retained": 4388,
+        "gate_40_n": 6348,
+        "gate_40_rate": 0.7103024574669187,
+        "gate_40_retained": 4509,
+        "pooled_weight": 0.13877523866546917
+      }
+    ],
+    "difference": -0.007863740485765797,
+    "gate_30_standardized_rate": 0.1900222104164666,
+    "gate_40_standardized_rate": 0.1821584699307008,
+    "interpretation": "Descriptive sensitivity analysis using pooled all-player band weights; post-assignment bands do not provide a corrected causal effect.",
+    "missing_combinations": [],
+    "status": "available"
+  },
+  "round_bands": {
+    "bands": [
+      {
+        "band": "0",
+        "gate_30_count": 1937,
+        "gate_30_group_proportion": 0.043333333333333335,
+        "gate_30_within_band_proportion": 0.48497746619929893,
+        "gate_40_count": 2057,
+        "gate_40_group_proportion": 0.04521972344962518,
+        "gate_40_within_band_proportion": 0.5150225338007011,
+        "total": 3994
+      },
+      {
+        "band": "1-10",
+        "gate_30_count": 15736,
+        "gate_30_group_proportion": 0.3520357941834452,
+        "gate_30_within_band_proportion": 0.49182684794499143,
+        "gate_40_count": 16259,
+        "gate_40_group_proportion": 0.35742707028072723,
+        "gate_40_within_band_proportion": 0.5081731520550086,
+        "total": 31995
+      },
+      {
+        "band": "11-29",
+        "gate_30_count": 10371,
+        "gate_30_group_proportion": 0.23201342281879195,
+        "gate_30_within_band_proportion": 0.4954851655439301,
+        "gate_40_count": 10560,
+        "gate_40_group_proportion": 0.23214403482160523,
+        "gate_40_within_band_proportion": 0.5045148344560699,
+        "total": 20931
+      },
+      {
+        "band": "30-39",
+        "gate_30_count": 3090,
+        "gate_30_group_proportion": 0.0691275167785235,
+        "gate_30_within_band_proportion": 0.5258679373723621,
+        "gate_40_count": 2786,
+        "gate_40_group_proportion": 0.06124557585350304,
+        "gate_40_within_band_proportion": 0.47413206262763785,
+        "total": 5876
+      },
+      {
+        "band": "40-99",
+        "gate_30_count": 7398,
+        "gate_30_group_proportion": 0.16550335570469799,
+        "gate_30_within_band_proportion": 0.49727767695099817,
+        "gate_40_count": 7479,
+        "gate_40_group_proportion": 0.1644133746620062,
+        "gate_40_within_band_proportion": 0.5027223230490018,
+        "total": 14877
+      },
+      {
+        "band": "100+",
+        "gate_30_count": 6168,
+        "gate_30_group_proportion": 0.13798657718120805,
+        "gate_30_within_band_proportion": 0.4928092042186002,
+        "gate_40_count": 6348,
+        "gate_40_group_proportion": 0.13955022093253314,
+        "gate_40_within_band_proportion": 0.5071907957813998,
+        "total": 12516
+      }
+    ],
+    "gate_30_n": 44700,
+    "gate_40_n": 45489,
+    "interpretation": "Descriptive post-assignment round-band diagnostic; not formal SRM and not evidence of level reached or gate exposure."
+  },
+  "sensitivity": {
+    "change_in_difference": 1.1141534203453745,
+    "excluded_group": "control",
+    "excluded_player_id": 6390605,
+    "excluded_rounds": 49854,
+    "primary_difference": -1.157488453953249,
+    "sensitivity_difference": -0.04333503360787461,
+    "tied_candidate_count": 1
+  },
+  "sensitivity_recorded_group": "gate_30",
+  "srm": {
+    "classification": "qualified alert",
+    "gate_30_count": 44700,
+    "gate_30_expected": 45094.5,
+    "gate_40_count": 45489,
+    "gate_40_expected": 45094.5,
+    "method": "Pearson chi-square goodness-of-fit against assumed 50:50 allocation",
+    "p_value": 0.008607987810836262,
+    "statistic": 6.9024049496058275
+  },
+  "structural_checks_passed": true,
+  "subgroups": {
+    "30_plus": {
+      "d1": {
+        "confidence_interval": [
+          -0.0077047411979965265,
+          0.009442854903354912
+        ],
+        "difference": 0.0008693085394914091
+      },
+      "d7": {
+        "confidence_interval": [
+          -0.019385710685361317,
+          0.001916341327419845
+        ],
+        "difference": -0.00873612744853991
+      },
+      "groups": {
+        "gate_30": {
+          "mean_rounds": 125.0784702209414,
+          "median_rounds": 72.0,
+          "n": 16656,
+          "retention_1_rate": 0.8009726224783862,
+          "retention_1_retained": 13341,
+          "retention_7_rate": 0.4387608069164265,
+          "retention_7_retained": 7308
+        },
+        "gate_40": {
+          "mean_rounds": 124.46650213688076,
+          "median_rounds": 75.0,
+          "n": 16613,
+          "retention_1_rate": 0.8018419310178776,
+          "retention_1_retained": 13321,
+          "retention_7_rate": 0.4300246794678866,
+          "retention_7_retained": 7144
+        }
+      }
+    },
+    "below_30": {
+      "d1": {
+        "confidence_interval": [
+          -0.01022926493938131,
+          0.003746930721291333
+        ],
+        "difference": -0.0032402577399546495
+      },
+      "d7": {
+        "confidence_interval": [
+          -0.0065322403596431225,
+          -1.4230142439273109e-05
+        ],
+        "difference": -0.0032699540146369985
+      },
+      "groups": {
+        "gate_30": {
+          "mean_rounds": 9.324204820995579,
+          "median_rounds": 7.0,
+          "n": 28044,
+          "retention_1_rate": 0.23866067608044503,
+          "retention_1_retained": 6693,
+          "retention_7_rate": 0.042575952075310224,
+          "retention_7_retained": 1194
+        },
+        "gate_40": {
+          "mean_rounds": 9.203767834880177,
+          "median_rounds": 7.0,
+          "n": 28876,
+          "retention_1_rate": 0.23542041834049038,
+          "retention_1_retained": 6798,
+          "retention_7_rate": 0.039305998060673225,
+          "retention_7_retained": 1135
+        }
+      }
+    }
+  },
+  "unresolved_issues": []
+}

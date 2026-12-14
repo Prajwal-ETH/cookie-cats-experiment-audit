@@ -1,0 +1,10 @@
+data/*.csv
+*.duckdb
+*.db
+*.sqlite
+*.sqlite3
+reports/generated/
+__pycache__/
+.venv/
+.venv-*/
+*.py[cod]
