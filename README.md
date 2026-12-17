@@ -1,6 +1,12 @@
 # Cookie Cats, Audited
 
-A reproducible secondary product analytics audit of the Cookie Cats mobile-game experiment dataset. The project examines whether the recorded level-30 (`gate_30`) and level-40 (`gate_40`) groups differ in retention and game rounds. The dataset's source and redistribution licence have not been independently verified; see [Dataset](#dataset) before obtaining or using it. The analysis follows the approved plan and its dated Amendment 1.
+**Decision: INVESTIGATE — do not ship a gate change on this audit alone.**
+
+The recorded `gate_40` group had lower D7 retention than `gate_30` (−0.820 percentage points; 95% CI [−1.328, −0.312]; p = 0.001554). However, the assumed 50:50 allocation produced a qualified sample-ratio-mismatch alert (p = 0.008608), and the original assignment configuration has not been independently verified. The correct next step is to investigate assignment and data integrity before making a product decision.
+
+![D7 and D1 retention differences](reports/generated/figures/retention_differences.png)
+
+**Quick links:** [One-page decision memo](reports/decision_memo.md) · [Technical appendix](reports/technical_appendix.md) · [Full analysis report](reports/generated/analysis_report.md) · [Analysis results (JSON)](reports/generated/analysis_results.json)
 
 ## Why this experiment matters
 
