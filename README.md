@@ -1,6 +1,6 @@
 # Cookie Cats, Audited
 
-A reproducible product analytics audit of a public mobile-game A/B experiment. The project examines whether changing Cookie Cats' progression gate from level 30 (`gate_30`) to level 40 (`gate_40`) is associated with differences in player retention and game rounds. The analysis follows the approved plan and its dated Amendment 1.
+A reproducible secondary product analytics audit of the Cookie Cats mobile-game experiment dataset. The project examines whether the recorded level-30 (`gate_30`) and level-40 (`gate_40`) groups differ in retention and game rounds. The dataset's source and redistribution licence have not been independently verified; see [Dataset](#dataset) before obtaining or using it. The analysis follows the approved plan and its dated Amendment 1.
 
 ## Why this experiment matters
 
@@ -8,7 +8,7 @@ A progression gate can change how quickly players advance through a game. Moving
 
 ## Dataset
 
-The expected input is `data/cookie_cats.csv`, one row per player. It is not included in this repository. The dataset's source URL and redistribution license have not yet been independently verified; see [data/README.md](data/README.md). Obtain or use the file only after independently checking its source and license.
+The expected input is `data/cookie_cats.csv`, one row per player. The raw CSV is not included. Its source URL and redistribution licence have not yet been independently verified, so this repository does not independently establish its public provenance or redistribution rights. See [data/README.md](data/README.md), and verify the source and applicable licence before obtaining or using the file.
 
 | Field | Meaning |
 |---|---|
@@ -31,7 +31,7 @@ Group assignment mechanics are not independently documented. Game rounds are not
 | Mean game rounds | 52.456 | 51.299 | −1.157; bootstrap 95% CI [−4.147, 0.991] |
 | Median game rounds | 17 | 16 | Descriptive |
 
-D1 non-inferiority was **not established** using the approved 1 percentage-point margin. This does not by itself demonstrate harm. The Holm-adjusted p-value was 0.100418 for each of the D1-retention and Mann–Whitney U tests. The observed mean-round difference's bootstrap interval includes zero.
+D1 non-inferiority was **not established** using the approved 1 percentage-point margin. Its separate two-sided 90% Newcombe–Wilson interval has a lower bound of **−1.135 pp**, below the **−1.0 pp** margin. The ordinary D1 result above is a 95% interval; failure to establish non-inferiority is not proof of harm. The Holm-adjusted p-value was 0.100418 for each of the D1-retention and Mann–Whitney U tests. The observed mean-round difference's bootstrap interval includes zero.
 
 The prespecified extreme-observation sensitivity changed the mean-round difference from −1.157 to −0.043 rounds after excluding one maximum observation for that sensitivity calculation only; the primary estimate retained it. The D7 design-sensitivity calculation's smallest absolute detectable effect was 0.721 pp (positive-direction threshold +0.732 pp; negative-direction threshold −0.721 pp). These are sensitivity and power-context estimates, not additional measured treatment effects.
 
@@ -46,14 +46,25 @@ The SRM calculation assumes a 50:50 allocation; the original assignment configur
 
 See the [approved analysis plan](docs/analysis_plan.md), [structural validation record](docs/structural_validation.md), and [limitations](docs/limits.md) for full definitions and caveats.
 
+## Workflow and reconciliation
+
+DuckDB SQL loads the local CSV, runs structural assertions, and exports group counts, retained counts, descriptive group summaries, round-band aggregates, and the player rows needed by the statistical workflow. Python validates those exports and player rows, reconciles the SQL descriptive counts and numeric summaries against Python summaries, then performs the approved statistical calculations and creates the report and figures. Inference and the decision rules remain in Python.
+
+The SQL/Python descriptive reconciliation is covered by synthetic in-memory DuckDB tests with hand-calculated expectations and has also **passed against the real 90,189-row dataset** in the current worktree. The production pipeline completed the SQL exports, reconciliation, and Python analysis successfully. This validates the implemented descriptive reconciliation for this dataset; it does not independently verify the experiment's assignment mechanics, dataset provenance, or causal interpretation.
+
+The plan discloses preliminary outcome reconnaissance before formal analysis and approval. This is not a fully blind analysis or a preregistration created before outcome inspection. The history and limitations are documented in the [analysis plan](docs/analysis_plan.md) and [limits](docs/limits.md).
+
 ## Report and figures
 
-These are links to the generated artifacts. `reports/generated/` is ignored by Git, so the links work in a checkout where the outputs have been generated or separately included.
+The five current aggregate artifacts below are tracked in Git and present in this repository. The `.gitignore` rule for `reports/generated/` remains in place: new generated files are ignored unless explicitly force-added. Existing tracked artifacts remain tracked, and changes to them can be staged explicitly.
 
 - [Full analysis report](reports/generated/analysis_report.md)
+- [Aggregate analysis results (JSON)](reports/generated/analysis_results.json)
 - [Retention rates, differences, and intervals](reports/generated/figures/retention_differences.png)
 - [Round-band composition](reports/generated/figures/round_band_composition.png)
 - [D7 MDE and game-round results](reports/generated/figures/mde_and_game_rounds.png)
+
+The three figures were regenerated by the current production pipeline after the D1 non-inferiority annotation was added. The retention-differences figure distinguishes the plotted 95% D1 interval from the separate two-sided 90% interval used for the non-inferiority assessment.
 
 ## Reproduce
 
@@ -87,8 +98,12 @@ Rebuild the analysis and generated report/charts by explicitly selecting the Man
 python run_all.py --mann-whitney-method asymptotic
 ```
 
-The runner rebuilds the local DuckDB database and overwrites outputs under `reports/generated/`. Do not run it without the source data and a reviewed analysis plan. The aggregate JSON has been regenerated after the serializer privacy fix: `excluded_index` is absent, and the sensitivity details required by Amendment 1 are retained. The raw CSV, local DuckDB database, and player-level data are not included in this publication.
+The runner rebuilds the local DuckDB database and overwrites outputs under `reports/generated/`. Do not run it without the source data and a reviewed analysis plan. The aggregate JSON should omit player-level identifiers from sensitivity outputs. It retains the sensitivity group, maximum-round value, tied-candidate count, primary and sensitivity estimates, and the deterministic tie-break rule documented in Amendment 1. The raw CSV, local DuckDB database, and player-level data are not included in this publication.
 
 ## AI assistance and review
 
-Codex assisted with implementation, synthetic tests, workflow integration, and report drafting. A human approved the analysis plan and decision-priority handling. The existing real-data outputs still require human review before they are used for a product decision; AI assistance is not independent validation of the calculations or experiment design.
+Codex assisted with implementation, synthetic tests, workflow integration, and report drafting. Preliminary AI-assisted reconnaissance examined group sizes, group-level retention, and subgroup results before the plan was approved; this is disclosed in the plan and means the analysis is not outcome-naive. A human approved the analysis plan and decision-priority handling. The existing real-data outputs still require human review before they are used for a product decision; AI assistance is not independent validation of the calculations or experiment design.
+
+## Plan and publication history
+
+The approved Version 1.0 plan commit predates the results publication commit. Amendment 1 records approval on 11 December 2026, but it was included in the results publication commit. The plan itself discloses prior reconnaissance and must not be described as fully preregistered. The local `plan-v1` tag refers to Version 1.0; no claim is made here that the tag exists remotely.

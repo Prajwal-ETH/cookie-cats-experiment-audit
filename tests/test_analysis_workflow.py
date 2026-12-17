@@ -49,6 +49,69 @@ def synthetic_sql_results():
     return summaries, details
 
 
+def synthetic_reconciliation_details():
+    """Unequal synthetic groups with hand-checkable aggregates and band edges."""
+    control_rounds = [0, 1, 10, 11, 29, 30, 39, 40, 99, 100, 1]
+    treatment_rounds = [0, 1, 10, 11, 29, 30, 39, 40, 99, 100, 100, 100, 40, 1]
+    details = []
+    for group, first_id, rounds, d1_n, d7_n in (
+        ("gate_30", 10_000, control_rounds, 5, 3),
+        ("gate_40", 20_000, treatment_rounds, 8, 7),
+    ):
+        details.extend(
+            {
+                "userid": first_id + index,
+                "version": group,
+                "sum_gamerounds": rounds[index],
+                "retention_1": int(index < d1_n),
+                "retention_7": int(index < d7_n),
+            }
+            for index in range(len(rounds))
+        )
+    return details
+
+
+def synthetic_empty_band_details():
+    """Two groups with no observations in the 11-29 band."""
+    return [
+        {"userid": 30_000, "version": "gate_30", "sum_gamerounds": 0, "retention_1": 1, "retention_7": 0},
+        {"userid": 30_001, "version": "gate_30", "sum_gamerounds": 100, "retention_1": 0, "retention_7": 1},
+        {"userid": 40_000, "version": "gate_40", "sum_gamerounds": 0, "retention_1": 0, "retention_7": 0},
+        {"userid": 40_001, "version": "gate_40", "sum_gamerounds": 100, "retention_1": 1, "retention_7": 1},
+    ]
+
+
+def export_synthetic_rows(details):
+    """Create and export a synthetic in-memory DuckDB fixture."""
+    import duckdb
+
+    con = duckdb.connect(":memory:")
+    con.execute(
+        "CREATE TABLE cookie_cats (userid BIGINT, version VARCHAR, "
+        "sum_gamerounds BIGINT, retention_1 VARCHAR, retention_7 VARCHAR)"
+    )
+    con.executemany(
+        "INSERT INTO cookie_cats VALUES (?, ?, ?, ?, ?)",
+        [
+            (
+                row["userid"],
+                row["version"],
+                row["sum_gamerounds"],
+                ("true" if row["retention_1"] else "false")
+                if row["userid"] % 2
+                else str(row["retention_1"]),
+                ("true" if row["retention_7"] else "false")
+                if row["userid"] % 2
+                else str(row["retention_7"]),
+            )
+            for row in details
+        ],
+    )
+    export_sql = (ROOT / "sql" / "07_export_for_stats.sql").read_text(encoding="utf-8")
+    con.execute(export_sql)
+    return con
+
+
 def result_for_decision(d7, d1, gate_30_n=1000, gate_40_n=1000):
     srm = workflow.stats.calculate_overall_srm(gate_30_n, gate_40_n)
     ni = workflow.stats.assess_d1_noninferiority(d1)
@@ -133,6 +196,99 @@ class SqlResultValidationTests(unittest.TestCase):
         details[0]["sum_gamerounds"] = 1.5
         with self.assertRaisesRegex(ValueError, "nonnegative integer"):
             workflow.build_analysis_inputs(summary, details, structural_checks_passed=True)
+
+    def test_sql_descriptives_match_independent_synthetic_references(self):
+        try:
+            import duckdb  # noqa: F401
+        except (ImportError, OSError) as exc:
+            self.skipTest(f"DuckDB is unavailable in this environment: {exc}")
+        details = synthetic_reconciliation_details()
+        con = export_synthetic_rows(details)
+        try:
+            group_rows = con.execute(
+                "SELECT version, player_n, retention_1_retained, retention_1_rate, "
+                "retention_7_retained, retention_7_rate, mean_gamerounds, median_gamerounds "
+                "FROM analysis_group_summary ORDER BY version"
+            ).fetchall()
+            expected_groups = {
+                "gate_30": (11, 5, 5 / 11, 3, 3 / 11, 360 / 11, 29.0),
+                "gate_40": (14, 8, 8 / 14, 7, 7 / 14, 600 / 14, 34.5),
+            }
+            for version, n, d1_n, d1_rate, d7_n, d7_rate, mean, median in group_rows:
+                expected = expected_groups[version]
+                self.assertEqual((n, d1_n, d7_n), (expected[0], expected[1], expected[3]))
+                for actual, reference in zip(
+                    (d1_rate, d7_rate, mean, median),
+                    (expected[2], expected[4], expected[5], expected[6]),
+                ):
+                    self.assertAlmostEqual(actual, reference, delta=1e-12)
+
+            band_rows = con.execute(
+                "SELECT version, round_band, player_n, group_population_n, "
+                "share_of_group_population, band_population_n, share_of_total_band_population "
+                "FROM analysis_round_band_summary ORDER BY version, "
+                "CASE round_band WHEN '0' THEN 1 WHEN '1-10' THEN 2 WHEN '11-29' THEN 3 "
+                "WHEN '30-39' THEN 4 WHEN '40-99' THEN 5 WHEN '100+' THEN 6 END"
+            ).fetchall()
+            counts = {
+                "gate_30": (1, 3, 2, 2, 2, 1),
+                "gate_40": (1, 3, 2, 2, 3, 3),
+            }
+            band_names = ("0", "1-10", "11-29", "30-39", "40-99", "100+")
+            self.assertEqual(len(band_rows), 12)
+            for row in band_rows:
+                version, band, n, group_n, share_group, band_n, share_band = row
+                band_index = band_names.index(band)
+                own_n = expected_groups[version][0]
+                own_count = counts[version][band_index]
+                other_group = "gate_40" if version == "gate_30" else "gate_30"
+                total_band = own_count + counts[other_group][band_index]
+                self.assertEqual((n, group_n, band_n), (own_count, own_n, total_band))
+                self.assertAlmostEqual(share_group, own_count / own_n, delta=1e-12)
+                self.assertAlmostEqual(share_band, own_count / total_band, delta=1e-12)
+
+            inputs = workflow.analysis_inputs_from_connection(
+                con, structural_checks_passed=True
+            )
+            self.assertEqual(len(inputs.player_rows), 25)
+
+            # Prove the production reconciliation rejects a corrupted SQL result.
+            con.execute(
+                "UPDATE analysis_group_summary "
+                "SET mean_gamerounds = mean_gamerounds + 1 WHERE version = 'gate_30'"
+            )
+            with self.assertRaisesRegex(
+                ValueError, r"mean_gamerounds gate_30: SQL=.*Python=.*"
+            ):
+                workflow.analysis_inputs_from_connection(
+                    con, structural_checks_passed=True
+                )
+        finally:
+            con.close()
+
+    def test_empty_round_band_exports_null_within_band_proportions(self):
+        try:
+            import duckdb  # noqa: F401
+        except (ImportError, OSError) as exc:
+            self.skipTest(f"DuckDB is unavailable in this environment: {exc}")
+        con = export_synthetic_rows(synthetic_empty_band_details())
+        try:
+            rows = con.execute(
+                "SELECT version, player_n, band_population_n, "
+                "share_of_group_population, share_of_total_band_population "
+                "FROM analysis_round_band_summary WHERE round_band = '11-29' "
+                "ORDER BY version"
+            ).fetchall()
+            self.assertEqual(len(rows), 2)
+            for _, count, band_total, group_share, within_band_share in rows:
+                self.assertEqual((count, band_total), (0, 0))
+                self.assertEqual(group_share, 0.0)
+                self.assertIsNone(within_band_share)
+            workflow.analysis_inputs_from_connection(
+                con, structural_checks_passed=True
+            )
+        finally:
+            con.close()
 
 
 class DecisionRuleTests(unittest.TestCase):
@@ -250,9 +406,46 @@ class CompleteWorkflowTests(unittest.TestCase):
             self.assertTrue((target / "analysis_report.md").is_file())
             chart_paths = sorted((target / "figures").glob("*.png"))
             self.assertEqual(len(chart_paths), 3)
+            self.assertEqual(
+                {path.name for path in chart_paths},
+                {
+                    "retention_differences.png",
+                    "round_band_composition.png",
+                    "mde_and_game_rounds.png",
+                },
+            )
+            ni_annotation = workflow.charts._d1_noninferiority_annotation(
+                result["d1_noninferiority"]
+            )
+            self.assertIn("D1 95% CI shown; non-inferiority uses a two-sided 90% CI.", ni_annotation)
+            self.assertIn("90% lower bound:", ni_annotation)
+            self.assertIn("margin: -1.000 pp", ni_annotation)
+            if not result["d1_noninferiority"].non_inferiority_established:
+                self.assertIn("failure is not proof of harm", ni_annotation)
+            json_chart_dir = target / "json_chart_figures"
+            json_chart_paths = workflow.charts.render_affected_charts_from_json(
+                target / "analysis_results.json", json_chart_dir
+            )
+            self.assertEqual(
+                {path.name for path in json_chart_paths},
+                {"round_band_composition.png", "mde_and_game_rounds.png"},
+            )
+            self.assertTrue(all(path.is_file() for path in json_chart_paths))
+            self.assertEqual(
+                {path.name for path in json_chart_dir.glob("*.png")},
+                {"round_band_composition.png", "mde_and_game_rounds.png"},
+            )
             report = (target / "analysis_report.md").read_text(encoding="utf-8")
+            self.assertNotIn(str(result["sensitivity"].excluded_player_id), report)
+            self.assertNotIn("userid `", report)
+            self.assertIn("numerically smallest `userid`", report)
             self.assertIn("positive-direction MDE", report)
             self.assertIn("negative-direction MDE", report)
+            self.assertIn("two-sided 90% Newcombe-Wilson interval", report)
+            self.assertIn("not the 95% interval shown above", report)
+            self.assertIn("margin is -1.000 pp", report)
+            if not result["d1_noninferiority"].non_inferiority_established:
+                self.assertIn("not evidence of harm by itself", report)
             for section in (
                 "Executive summary", "Business question", "Data-quality validation status",
                 "Overall SRM assessment", "Primary D7 result", "D1 result",
@@ -264,9 +457,12 @@ class CompleteWorkflowTests(unittest.TestCase):
             machine = json.loads((target / "analysis_results.json").read_text(encoding="utf-8"))
             self.assertNotIn("player_rows", machine)
             self.assertNotIn("details", machine)
-            self.assertNotIn("excluded_index", (target / "analysis_results.json").read_text(encoding="utf-8"))
+            json_text = (target / "analysis_results.json").read_text(encoding="utf-8")
+            self.assertNotIn("excluded_index", json_text)
+            self.assertNotIn("excluded_player_id", json_text)
+            self.assertNotIn(str(result["sensitivity"].excluded_player_id), json_text)
             self.assertEqual(machine["sensitivity"]["tied_candidate_count"], 2)
-            self.assertEqual(machine["sensitivity"]["excluded_player_id"], result["sensitivity"].excluded_player_id)
+            self.assertEqual(machine["sensitivity"]["selection_rule"], workflow.SENSITIVITY_SELECTION_RULE)
             self.assertEqual(machine["sensitivity"]["excluded_group"], result["sensitivity"].excluded_group)
             self.assertEqual(machine["sensitivity"]["excluded_rounds"], result["sensitivity"].excluded_rounds)
             self.assertGreater(machine["mde"]["positive_direction_mde"], 0)

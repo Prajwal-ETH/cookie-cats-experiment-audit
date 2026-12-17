@@ -12,6 +12,8 @@ import argparse
 from dataclasses import asdict, dataclass, is_dataclass
 import importlib.util
 import json
+from math import isfinite
+from numbers import Real
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
@@ -20,6 +22,32 @@ ROOT = Path(__file__).resolve().parents[1]
 GROUP_COLUMNS = {"version", "player_n", "retention_1_retained", "retention_7_retained"}
 PLAYER_COLUMNS = {"userid", "version", "sum_gamerounds", "retention_1", "retention_7"}
 EXPECTED_GROUPS = ("gate_30", "gate_40")
+EXPECTED_ROUND_BANDS = ("0", "1-10", "11-29", "30-39", "40-99", "100+")
+DESCRIPTIVE_GROUP_COLUMNS = {
+    "version",
+    "player_n",
+    "retention_1_retained",
+    "retention_1_rate",
+    "retention_7_retained",
+    "retention_7_rate",
+    "mean_gamerounds",
+    "median_gamerounds",
+}
+ROUND_BAND_COLUMNS = {
+    "version",
+    "round_band",
+    "player_n",
+    "group_population_n",
+    "share_of_group_population",
+    "band_population_n",
+    "share_of_total_band_population",
+}
+RECONCILIATION_ABS_TOLERANCE = 1e-12
+SENSITIVITY_SELECTION_RULE = (
+    "For a tie at the global maximum, exclude exactly one candidate with the "
+    "numerically smallest userid (Amendment 1); the selected identifier is "
+    "intentionally omitted from public outputs."
+)
 
 
 def _load_local_module(module_name: str, file_path: Path):
@@ -75,6 +103,163 @@ def _require_mapping_rows(
         if missing:
             raise ValueError(f"{label} row {index} is missing columns: {sorted(missing)}")
     return materialized
+
+
+def _check_reconciled_count(metric: str, label: str, sql_value: object, python_value: int) -> None:
+    try:
+        parsed = stats._validate_count(sql_value, f"SQL {metric} {label}")
+    except ValueError as exc:
+        raise ValueError(
+            f"SQL/Python reconciliation failed for {metric} {label}: "
+            f"SQL={sql_value!r}, Python={python_value!r}"
+        ) from exc
+    if parsed != python_value:
+        raise ValueError(
+            f"SQL/Python reconciliation failed for {metric} {label}: "
+            f"SQL={sql_value!r}, Python={python_value!r}"
+        )
+
+
+def _check_reconciled_float(
+    metric: str, label: str, sql_value: object, python_value: float | None
+) -> None:
+    if sql_value is None or python_value is None:
+        if sql_value is not None or python_value is not None:
+            raise ValueError(
+                f"SQL/Python reconciliation failed for {metric} {label}: "
+                f"SQL={sql_value!r}, Python={python_value!r}"
+            )
+        return
+    if (
+        isinstance(sql_value, bool)
+        or not isinstance(sql_value, Real)
+        or not isfinite(float(sql_value))
+        or not isfinite(float(python_value))
+        or abs(float(sql_value) - float(python_value)) > RECONCILIATION_ABS_TOLERANCE
+    ):
+        raise ValueError(
+            f"SQL/Python reconciliation failed for {metric} {label}: "
+            f"SQL={sql_value!r}, Python={python_value!r}, "
+            f"absolute tolerance={RECONCILIATION_ABS_TOLERANCE:g}"
+        )
+
+
+def _reconcile_descriptive_aggregates(
+    inputs: AnalysisInputs,
+    group_aggregate_rows: Iterable[Mapping[str, object]],
+    round_band_rows: Iterable[Mapping[str, object]],
+) -> None:
+    """Compare SQL descriptive aggregates with validated player-row summaries."""
+    group_rows = _require_mapping_rows(
+        group_aggregate_rows, DESCRIPTIVE_GROUP_COLUMNS, "descriptive group aggregate"
+    )
+    band_rows = _require_mapping_rows(
+        round_band_rows, ROUND_BAND_COLUMNS, "round-band aggregate"
+    )
+
+    sql_groups: dict[str, Mapping[str, object]] = {}
+    for row in group_rows:
+        group = row["version"]
+        if group not in EXPECTED_GROUPS or group in sql_groups:
+            raise ValueError(f"descriptive group aggregate has invalid or duplicate version {group!r}")
+        sql_groups[str(group)] = row
+    if set(sql_groups) != set(EXPECTED_GROUPS):
+        raise ValueError("descriptive group aggregate must contain exactly gate_30 and gate_40")
+
+    detail_groups = {
+        group: tuple(row for row in inputs.player_rows if row["version"] == group)
+        for group in EXPECTED_GROUPS
+    }
+    game_round_summary = stats.summarize_game_rounds(
+        [row["sum_gamerounds"] for row in detail_groups["gate_30"]],
+        [row["sum_gamerounds"] for row in detail_groups["gate_40"]],
+    )
+    group_expectations = {
+        "gate_30": {
+            "player_n": game_round_summary.control_n,
+            "mean_gamerounds": game_round_summary.control_mean,
+            "median_gamerounds": game_round_summary.control_median,
+        },
+        "gate_40": {
+            "player_n": game_round_summary.treatment_n,
+            "mean_gamerounds": game_round_summary.treatment_mean,
+            "median_gamerounds": game_round_summary.treatment_median,
+        },
+    }
+    for group in EXPECTED_GROUPS:
+        rows = detail_groups[group]
+        _, d1_retained = stats._summarize_binary_values(
+            (row["retention_1"] for row in rows), f"{group}.retention_1"
+        )
+        _, d7_retained = stats._summarize_binary_values(
+            (row["retention_7"] for row in rows), f"{group}.retention_7"
+        )
+        n = len(rows)
+        expectation = group_expectations[group]
+        expectation.update(
+            {
+                "retention_1_retained": d1_retained,
+                "retention_1_rate": d1_retained / n,
+                "retention_7_retained": d7_retained,
+                "retention_7_rate": d7_retained / n,
+            }
+        )
+        sql_row = sql_groups[group]
+        for metric in ("player_n", "retention_1_retained", "retention_7_retained"):
+            _check_reconciled_count(metric, group, sql_row[metric], int(expectation[metric]))
+        for metric in (
+            "retention_1_rate",
+            "retention_7_rate",
+            "mean_gamerounds",
+            "median_gamerounds",
+        ):
+            _check_reconciled_float(metric, group, sql_row[metric], float(expectation[metric]))
+
+    python_bands = stats.summarize_round_bands(
+        [row["sum_gamerounds"] for row in detail_groups["gate_30"]],
+        [row["sum_gamerounds"] for row in detail_groups["gate_40"]],
+    )
+    expected_band_rows: dict[tuple[str, str], dict[str, int | float | None]] = {}
+    for band in python_bands.bands:
+        counts = {"gate_30": band.gate_30_count, "gate_40": band.gate_40_count}
+        group_sizes = {"gate_30": python_bands.gate_30_n, "gate_40": python_bands.gate_40_n}
+        for group in EXPECTED_GROUPS:
+            count = counts[group]
+            expected_band_rows[(group, band.band)] = {
+                "player_n": count,
+                "group_population_n": group_sizes[group],
+                "share_of_group_population": count / group_sizes[group],
+                "band_population_n": band.total,
+                "share_of_total_band_population": (
+                    count / band.total if band.total else None
+                ),
+            }
+
+    sql_bands: dict[tuple[str, str], Mapping[str, object]] = {}
+    for row in band_rows:
+        key = (row["version"], row["round_band"])
+        if key not in expected_band_rows:
+            raise ValueError(f"round-band aggregate has invalid group/band {key!r}")
+        if key in sql_bands:
+            raise ValueError(f"round-band aggregate contains duplicate group/band {key!r}")
+        sql_bands[key] = row
+    if set(sql_bands) != set(expected_band_rows):
+        missing = sorted(set(expected_band_rows) - set(sql_bands))
+        raise ValueError(f"round-band aggregate is missing group/band rows: {missing!r}")
+
+    for key, expectation in expected_band_rows.items():
+        label = f"group={key[0]}, band={key[1]}"
+        sql_row = sql_bands[key]
+        for metric in ("player_n", "group_population_n", "band_population_n"):
+            _check_reconciled_count(metric, label, sql_row[metric], int(expectation[metric]))
+        for metric in ("share_of_group_population", "share_of_total_band_population"):
+            expected_value = expectation[metric]
+            _check_reconciled_float(
+                metric,
+                label,
+                sql_row[metric],
+                None if expected_value is None else float(expected_value),
+            )
 
 
 def build_analysis_inputs(
@@ -162,26 +347,37 @@ def analysis_inputs_from_connection(
     structural_checks_passed: bool,
     unresolved_issues: Iterable[str] = (),
 ) -> AnalysisInputs:
-    """Read the two documented aggregate/detail tables from a DB connection."""
+    """Read SQL exports and reconcile their descriptive aggregates to details."""
     def fetch_mappings(query: str) -> list[dict[str, object]]:
         cursor = connection.execute(query)
         names = [column[0] for column in cursor.description]
         return [dict(zip(names, row)) for row in cursor.fetchall()]
 
     group_rows = fetch_mappings(
-        "SELECT version, player_n, retention_1_retained, retention_7_retained "
+        "SELECT version, player_n, retention_1_retained, retention_1_rate, "
+        "retention_7_retained, retention_7_rate, mean_gamerounds, median_gamerounds "
         "FROM analysis_group_summary ORDER BY CASE version WHEN 'gate_30' THEN 0 ELSE 1 END"
+    )
+    round_band_rows = fetch_mappings(
+        "SELECT version, round_band, player_n, group_population_n, "
+        "share_of_group_population, band_population_n, share_of_total_band_population "
+        "FROM analysis_round_band_summary "
+        "ORDER BY CASE version WHEN 'gate_30' THEN 0 ELSE 1 END, "
+        "CASE round_band WHEN '0' THEN 1 WHEN '1-10' THEN 2 WHEN '11-29' THEN 3 "
+        "WHEN '30-39' THEN 4 WHEN '40-99' THEN 5 WHEN '100+' THEN 6 ELSE 7 END"
     )
     player_rows = fetch_mappings(
         "SELECT userid, version, sum_gamerounds, retention_1, retention_7 "
         "FROM analysis_player_detail ORDER BY version, userid"
     )
-    return build_analysis_inputs(
+    inputs = build_analysis_inputs(
         group_rows,
         player_rows,
         structural_checks_passed=structural_checks_passed,
         unresolved_issues=unresolved_issues,
     )
+    _reconcile_descriptive_aggregates(inputs, group_rows, round_band_rows)
+    return inputs
 
 
 def _retention_subgroup(
@@ -383,7 +579,11 @@ def _jsonable(value):
         # The index is needed internally to remove exactly one observation,
         # but it is an input-row locator and is not part of public reporting.
         if isinstance(value, stats.MeanDifferenceSensitivity):
+            # Both fields are internal row/person locators. Keep aggregate
+            # sensitivity results public, but never publish the selected ID.
             data.pop("excluded_index", None)
+            data.pop("excluded_player_id", None)
+            data["selection_rule"] = SENSITIVITY_SELECTION_RULE
         return _jsonable(data)
     if isinstance(value, Mapping):
         return {str(key): _jsonable(item) for key, item in value.items()}
@@ -446,7 +646,7 @@ def _human_report(result: Mapping[str, object], method: str) -> str:
         "Control is `gate_30`; treatment is `gate_40`. Group membership comes from the recorded `version` field. Assignment mechanics are not independently documented. Game rounds are not levels and do not verify gate exposure.",
         "",
         "## 4. Data-quality validation status",
-        f"Structural checks passed: **{result['structural_checks_passed']}**. Expected five-column schema; no missing required values; unique IDs; valid labels; nonnegative rounds; binary retention; and source-to-loaded row-count reconciliation. Group counts: `gate_30` n={c['player_n']}, `gate_40` n={t['player_n']}. Unresolved issues: {', '.join(result['unresolved_issues']) if result['unresolved_issues'] else 'none reported'}.",
+        f"Structural checks passed: **{result['structural_checks_passed']}**. Expected five-column schema; no missing required values; unique IDs; valid labels; nonnegative rounds; binary retention; and source-to-loaded row-count reconciliation. Group counts: `gate_30` n={c['player_n']}, `gate_40` n={t['player_n']}. Structural/data validation issues: {', '.join(result['unresolved_issues']) if result['unresolved_issues'] else 'none reported'}. The SRM assessment is reported separately below.",
         "",
         "## 5. Overall SRM assessment",
         f"Assumed 50:50 assignment: observed `gate_30`={srm.gate_30_count}, `gate_40`={srm.gate_40_count}; expected {srm.gate_30_expected:.1f} each. χ²={srm.statistic:.4f}, p={srm.p_value:.6g}; **{srm.classification}**. This 50:50 split is an analytical assumption.",
@@ -456,7 +656,7 @@ def _human_report(result: Mapping[str, object], method: str) -> str:
         "",
         "## 7. D1 result and non-inferiority assessment",
         f"`gate_30`: {d1.control_retained}/{d1.control_n} ({_fmt_rate(d1.control_rate)}); `gate_40`: {d1.treatment_retained}/{d1.treatment_n} ({_fmt_rate(d1.treatment_rate)}). Difference: {100*d1.difference:.3f} pp; nominal 95% CI {_fmt_ci(d1.confidence_interval)}; two-sided p={d1.p_value:.6g}.",
-        f"The separate 1 pp non-inferiority assessment uses the two-sided 90% Newcombe-Wilson interval lower endpoint ({100*ni.lower_bound:.3f} pp): **{'established' if ni.non_inferiority_established else 'not established'}**. {ni.interpretation}",
+        f"The D1 non-inferiority decision uses the lower endpoint of the two-sided 90% Newcombe-Wilson interval, not the 95% interval shown above: {100*ni.lower_bound:.3f} pp. The margin is {-100*ni.margin:.3f} pp; non-inferiority was **{'established' if ni.non_inferiority_established else 'not established'}**. {ni.interpretation}",
         "",
         "## 8. Game-round results",
         f"Mean rounds: `gate_30` {rounds.control_mean:.3f} (n={rounds.control_n}), `gate_40` {rounds.treatment_mean:.3f} (n={rounds.treatment_n}); difference {rounds.mean_difference:.3f}. Median rounds: {rounds.control_median:.3f} and {rounds.treatment_median:.3f}. The percentile bootstrap uses {bootstrap.replicates:,} independent within-group resamples, seed {bootstrap.seed}; 95% CI for the difference [{bootstrap.confidence_interval[0]:.3f}, {bootstrap.confidence_interval[1]:.3f}].",
@@ -487,14 +687,14 @@ def _human_report(result: Mapping[str, object], method: str) -> str:
         f"The positive-direction MDE is {mde.positive_direction_percentage_points:.3f} pp; the negative-direction MDE is {mde.negative_direction_percentage_points:.3f} pp. The plan's smallest absolute detectable difference is {mde.percentage_point_mde:.3f} pp. These use two-sided alpha={mde.alpha:.2f}, target power={mde.target_power:.0%}, actual n=({mde.control_n}, {mde.treatment_n}), and pooled D7 baseline {_fmt_rate(mde.baseline_rate)}. Method: {mde.method}. Assumptions: {' '.join(mde.assumptions)} This is a design-sensitivity calculation, not evidence that an effect exists.",
         "",
         "## 13. Extreme-observation sensitivity",
-        f"Primary mean difference (all observations): {sensitivity.primary_difference:.3f} rounds. Maximum: {sensitivity.excluded_rounds:g}; tied candidates: {sensitivity.tied_candidate_count}. Sensitivity excludes only userid `{sensitivity.excluded_player_id}` from recorded group `{result['sensitivity_recorded_group']}`: difference={sensitivity.sensitivity_difference:.3f}; change={sensitivity.change_in_difference:.3f}. The selected observation remains in the primary estimate.",
+        f"Primary mean difference (all observations): {sensitivity.primary_difference:.3f} rounds. Maximum: {sensitivity.excluded_rounds:g}; tied candidates: {sensitivity.tied_candidate_count}. Sensitivity excludes exactly one observation from recorded group `{result['sensitivity_recorded_group']}`: difference={sensitivity.sensitivity_difference:.3f}; change={sensitivity.change_in_difference:.3f}. If the maximum is tied, the numerically smallest `userid` is selected under Amendment 1; the selected identifier is intentionally omitted from this public report. The selected observation remains in the primary estimate.",
         "",
         "## 14. Decision under the approved rules",
         f"**{decision.classification.replace('_', ' ')}.** {decision.explanation}",
         f"Matched rule(s): {', '.join(decision.matched_rules) if decision.matched_rules else 'none; combination is not resolved by one decision-table row'}.",
         "",
         "## 15. Limitations and interpretation cautions",
-        "This public secondary analysis follows preliminary reconnaissance disclosed in the approved plan. Random assignment was not independently verified, supplied retention event definitions cannot be independently checked, and no revenue, timestamps, platform, demographic, or session data are available. Round-based subgroups are post-assignment and may be selected; they are descriptive only. Statistical results do not establish causal effects or commercial value.",
+        "This secondary analysis follows preliminary reconnaissance disclosed in the approved plan. Random assignment was not independently verified, supplied retention event definitions cannot be independently checked, and no revenue, timestamps, platform, demographic, or session data are available. Round-based subgroups are post-assignment and may be selected; they are descriptive only. Statistical results do not establish causal effects or commercial value.",
         "",
         "### Reproducibility and AI assistance",
         f"Analysis methods are implemented in the project Python and SQL workflow. The Mann–Whitney calculation used the explicitly supplied `{method}` mode because the approved plan did not specify exact versus asymptotic computation. AI assistance drafted integration code and tests; a human should review the method selection and output before any product decision.",

@@ -11,7 +11,7 @@ Should the progression gate move from level 30 to level 40, considering recorded
 Control is `gate_30`; treatment is `gate_40`. Group membership comes from the recorded `version` field. Assignment mechanics are not independently documented. Game rounds are not levels and do not verify gate exposure.
 
 ## 4. Data-quality validation status
-Structural checks passed: **True**. Expected five-column schema; no missing required values; unique IDs; valid labels; nonnegative rounds; binary retention; and source-to-loaded row-count reconciliation. Group counts: `gate_30` n=44700, `gate_40` n=45489. Unresolved issues: none reported.
+Structural checks passed: **True**. Expected five-column schema; no missing required values; unique IDs; valid labels; nonnegative rounds; binary retention; and source-to-loaded row-count reconciliation. Group counts: `gate_30` n=44700, `gate_40` n=45489. Structural/data validation issues: none reported. The SRM assessment is reported separately below.
 
 ## 5. Overall SRM assessment
 Assumed 50:50 assignment: observed `gate_30`=44700, `gate_40`=45489; expected 45094.5 each. χ²=6.9024, p=0.00860799; **qualified alert**. This 50:50 split is an analytical assumption.
@@ -21,7 +21,7 @@ Assumed 50:50 assignment: observed `gate_30`=44700, `gate_40`=45489; expected 45
 
 ## 7. D1 result and non-inferiority assessment
 `gate_30`: 20034/44700 (44.82%); `gate_40`: 20119/45489 (44.23%). Difference: -0.591 pp; nominal 95% CI [-1.239, 0.058] pp; two-sided p=0.0744097.
-The separate 1 pp non-inferiority assessment uses the two-sided 90% Newcombe-Wilson interval lower endpoint (-1.135 pp): **not established**. D1 non-inferiority not established. This is insufficient evidence to rule out the margin-sized decline, not evidence of harm by itself.
+The D1 non-inferiority decision uses the lower endpoint of the two-sided 90% Newcombe-Wilson interval, not the 95% interval shown above: -1.135 pp. The margin is -1.000 pp; non-inferiority was **not established**. D1 non-inferiority not established. This is insufficient evidence to rule out the margin-sized decline, not evidence of harm by itself.
 
 ## 8. Game-round results
 Mean rounds: `gate_30` 52.456 (n=44700), `gate_40` 51.299 (n=45489); difference -1.157. Median rounds: 17.000 and 16.000. The percentile bootstrap uses 10,000 independent within-group resamples, seed 20261211; 95% CI for the difference [-4.147, 0.991].
@@ -52,14 +52,14 @@ D1 status: available; standardized `gate_30`=44.63%, `gate_40`=44.42%, differenc
 The positive-direction MDE is 0.732 pp; the negative-direction MDE is -0.721 pp. The plan's smallest absolute detectable difference is 0.721 pp. These use two-sided alpha=0.05, target power=80%, actual n=(44700, 45489), and pooled D7 baseline 18.61%. Method: Two-sided two-proportion normal-approximation power calculation; pooled null variance and non-pooled alternative variance. Assumptions: The pooled D7 baseline is the reference control rate under both alternatives. The positive direction varies the treatment rate above baseline; the negative direction varies it below baseline. The reported absolute MDE is the smaller magnitude of the positive and negative directional thresholds. Actual control and treatment sample sizes are used. No continuity correction is applied. This is a design-sensitivity calculation, not evidence that an effect exists.
 
 ## 13. Extreme-observation sensitivity
-Primary mean difference (all observations): -1.157 rounds. Maximum: 49854; tied candidates: 1. Sensitivity excludes only userid `6390605` from recorded group `gate_30`: difference=-0.043; change=1.114. The selected observation remains in the primary estimate.
+Primary mean difference (all observations): -1.157 rounds. Maximum: 49854; tied candidates: 1. Sensitivity excludes exactly one observation from recorded group `gate_30`: difference=-0.043; change=1.114. If the maximum is tied, the numerically smallest `userid` is selected under Amendment 1; the selected identifier is intentionally omitted from this public report. The selected observation remains in the primary estimate.
 
 ## 14. Decision under the approved rules
 **investigate.** The qualified SRM remains unresolved and must be investigated before relying on the comparison or treating it as a definitive product decision.
 Matched rule(s): unresolved SRM with significant D7 deterioration or other result.
 
 ## 15. Limitations and interpretation cautions
-This public secondary analysis follows preliminary reconnaissance disclosed in the approved plan. Random assignment was not independently verified, supplied retention event definitions cannot be independently checked, and no revenue, timestamps, platform, demographic, or session data are available. Round-based subgroups are post-assignment and may be selected; they are descriptive only. Statistical results do not establish causal effects or commercial value.
+This secondary analysis follows preliminary reconnaissance disclosed in the approved plan. Random assignment was not independently verified, supplied retention event definitions cannot be independently checked, and no revenue, timestamps, platform, demographic, or session data are available. Round-based subgroups are post-assignment and may be selected; they are descriptive only. Statistical results do not establish causal effects or commercial value.
 
 ### Reproducibility and AI assistance
 Analysis methods are implemented in the project Python and SQL workflow. The Mann–Whitney calculation used the explicitly supplied `asymptotic` mode because the approved plan did not specify exact versus asymptotic computation. AI assistance drafted integration code and tests; a human should review the method selection and output before any product decision.

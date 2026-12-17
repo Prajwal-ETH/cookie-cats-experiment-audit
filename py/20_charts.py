@@ -49,9 +49,23 @@ def _rate_ci_points(workflow: Mapping[str, object]) -> list[tuple[str, float, fl
     return points
 
 
+def _d1_noninferiority_annotation(assessment) -> str:
+    """Explain the distinct D1 interval and margin beside the plotted 95% CI."""
+    outcome = (
+        "D1 non-inferiority established."
+        if assessment.non_inferiority_established
+        else "D1 non-inferiority not established; failure is not proof of harm."
+    )
+    return (
+        "D1 95% CI shown; non-inferiority uses a two-sided 90% CI.\n"
+        f"90% lower bound: {100 * assessment.lower_bound:.3f} pp; "
+        f"margin: {-100 * assessment.margin:.3f} pp.\n{outcome}"
+    )
+
+
 def _attribute_view(value):
     """Adapt aggregate JSON dictionaries to the attribute interface used by charts."""
-    if isinstance(value, dict):
+    if isinstance(value, Mapping):
         return SimpleNamespace(**{key: _attribute_view(item) for key, item in value.items()})
     if isinstance(value, list):
         return [_attribute_view(item) for item in value]
@@ -212,7 +226,10 @@ def render_analysis_charts(workflow: Mapping[str, object], output_dir: str | Pat
     target = Path(output_dir)
     target.mkdir(parents=True, exist_ok=True)
 
-    band_path = _render_round_band_composition(workflow, target)
+    # Keep the original mapping for _rate_ci_points(), which uses subscription,
+    # and adapt only the attribute-based render helpers.
+    chart_view = _attribute_view(workflow)
+    band_path = _render_round_band_composition(chart_view, target)
 
     # Figure 2: treatment-minus-control differences with intervals when computed.
     points = _rate_ci_points(workflow)
@@ -230,6 +247,16 @@ def render_analysis_charts(workflow: Mapping[str, object], output_dir: str | Pat
     if d1_row is not None:
         ax.plot([-1, -1], [d1_row - 0.25, d1_row + 0.25], color="#bd3d3a", linestyle="--", linewidth=2)
         ax.annotate("D1-only margin −1 pp", (-1, d1_row), xytext=(5, 8), textcoords="offset points", color="#9b302d", fontsize=8)
+    ax.text(
+        0.99,
+        0.99,
+        _d1_noninferiority_annotation(workflow["d1_noninferiority"]),
+        transform=ax.transAxes,
+        ha="right",
+        va="top",
+        fontsize=7,
+        bbox={"boxstyle": "round,pad=0.35", "facecolor": "white", "alpha": 0.94, "edgecolor": "#bbbbbb"},
+    )
     ax.set_yticks(y, [row[0] for row in points])
     ax.invert_yaxis()
     ax.set_xlabel("Treatment minus control (percentage points)")
@@ -241,5 +268,5 @@ def render_analysis_charts(workflow: Mapping[str, object], output_dir: str | Pat
     fig.savefig(retention_path, dpi=160)
     plt.close(fig)
 
-    effect_path = _render_d7_mde_and_game_rounds(workflow, target)
+    effect_path = _render_d7_mde_and_game_rounds(chart_view, target)
     return band_path, retention_path, effect_path

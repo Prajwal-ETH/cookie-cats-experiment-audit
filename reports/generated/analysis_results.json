@@ -329,9 +329,9 @@
   "sensitivity": {
     "change_in_difference": 1.1141534203453745,
     "excluded_group": "control",
-    "excluded_player_id": 6390605,
     "excluded_rounds": 49854,
     "primary_difference": -1.157488453953249,
+    "selection_rule": "For a tie at the global maximum, exclude exactly one candidate with the numerically smallest userid (Amendment 1); the selected identifier is intentionally omitted from public outputs.",
     "sensitivity_difference": -0.04333503360787461,
     "tied_candidate_count": 1
   },
